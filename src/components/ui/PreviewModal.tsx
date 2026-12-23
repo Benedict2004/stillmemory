@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X, Play, Pause, RotateCcw, Download, Check, Lock } from "lucide-react";
+import { X, Play, Pause, RotateCcw, Download, Check } from "lucide-react";
 import { Button } from "./Button";
+import { PaystackCheckoutButton } from "@/components/PaystackCheckoutButton";
 import { playAudio, stopAudio } from "@/lib/audioPreview";
 import { exportTributeVideo } from "@/lib/exportVideo";
 
@@ -46,6 +47,7 @@ export function PreviewModal({
     const [showCheckout, setShowCheckout] = useState(false);
     const [exporting, setExporting] = useState(false);
     const [exportProgress, setExportProgress] = useState(0);
+    const [email, setEmail] = useState("");
 
     const musicLabel = MUSIC_LABELS[music] ?? music;
 
@@ -56,6 +58,7 @@ export function PreviewModal({
         setShowCheckout(false);
         setExporting(false);
         setExportProgress(0);
+        setEmail("");
         onCheckoutToggle?.(false);
     }, [open, onCheckoutToggle]);
 
@@ -81,6 +84,31 @@ export function PreviewModal({
     const toggleCheckout = (next: boolean) => {
         setShowCheckout(next);
         onCheckoutToggle?.(next);
+    };
+
+    const handleExport = async () => {
+        setExporting(true);
+        setExportProgress(0);
+        try {
+            const blob = await exportTributeVideo({
+                recipientName,
+                years,
+                memory,
+                music,
+                aspectRatio,
+                photos,
+                watermark: false,
+                onProgress: setExportProgress,
+            });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `${recipientName.replace(/\s+/g, "-").toLowerCase()}-tribute.webm`;
+            a.click();
+            URL.revokeObjectURL(url);
+        } finally {
+            setExporting(false);
+        }
     };
 
     const isVertical = aspectRatio === "9:16";
@@ -149,6 +177,20 @@ export function PreviewModal({
                                     <Check size={14} className="text-gold" /> Instant download &amp; unlimited replays
                                 </li>
                             </ul>
+
+                            <div className="mt-4">
+                                <label className="mb-1 block text-xs font-medium text-charcoal">
+                                    Email for receipt (optional)
+                                </label>
+                                <input
+                                    type="email"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    placeholder="you@example.com"
+                                    disabled={exporting}
+                                    className="w-full rounded-lg border border-hairline bg-card px-3 py-2 text-xs text-charcoal placeholder:text-stone/60 focus:border-gold focus:outline-none disabled:opacity-50"
+                                />
+                            </div>
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -160,38 +202,21 @@ export function PreviewModal({
                             >
                                 Back to Preview
                             </button>
-                            <Button
-                                type="button"
-                                variant="primary"
-                                disabled={exporting}
-                                onClick={async () => {
-                                    setExporting(true);
-                                    setExportProgress(0);
-                                    try {
-                                        const blob = await exportTributeVideo({
-                                            recipientName,
-                                            years,
-                                            memory,
-                                            music,
-                                            aspectRatio,
-                                            photos,
-                                            watermark: false,
-                                            onProgress: setExportProgress,
-                                        });
-                                        const url = URL.createObjectURL(blob);
-                                        const a = document.createElement("a");
-                                        a.href = url;
-                                        a.download = `${recipientName.replace(/\s+/g, "-").toLowerCase()}-tribute.webm`;
-                                        a.click();
-                                        URL.revokeObjectURL(url);
-                                    } finally {
-                                        setExporting(false);
-                                    }
-                                }}
-                            >
-                                <Lock size={14} className="mr-1.5" />
-                                {exporting ? `Rendering HD… ${exportProgress}%` : "Export HD Video (Test)"}
-                            </Button>
+
+                            {exporting ? (
+                                <Button type="button" variant="primary" disabled>
+                                    {`Rendering HD… ${exportProgress}%`}
+                                </Button>
+                            ) : (
+                                <PaystackCheckoutButton
+                                    email={email.trim() || "customer@stillmemory.vercel.app"}
+                                    label="Pay $19 & Export HD"
+                                    className="rounded-lg bg-charcoal px-5 py-2.5 text-xs font-medium text-white transition-opacity hover:opacity-90 cursor-pointer"
+                                    onSuccess={() => {
+                                        void handleExport();
+                                    }}
+                                />
+                            )}
                         </div>
                     </div>
                 ) : (
